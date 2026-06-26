@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import NotificationBell from '../components/NotificationBell';
+import NotificationBell from "../components/NotificationBell";
 
 function Chat() {
+  const [conversationHistory, setConversationHistory] = useState([]);
   const navigate = useNavigate();
   const messagesEndRef = useRef(null);
 
@@ -50,6 +51,13 @@ function Chat() {
       let retries = 3;
 
       //Try up to 3 times automatically
+      // Update conversation history with new user message
+      const updatedHistory = [
+        ...conversationHistory,
+        { role: "user", content: question },
+      ];
+
+      // Try up to 3 times automatically
       while (retries > 0) {
         try {
           response = await axios.post(
@@ -58,6 +66,7 @@ function Chat() {
               question: question,
               reporter_name: user.full_name || "Anonymous",
               reporter_contact: user.email || "unknown",
+              conversation_history: updatedHistory,
             },
             { timeout: 180000 },
           );
@@ -70,6 +79,12 @@ function Chat() {
         }
       }
 
+      // Add AI response to conversation history
+      setConversationHistory([
+        ...updatedHistory,
+        { role: "assistant", content: response.data.answer },
+      ]);
+
       const data = response.data;
 
       setMessages((prev) => [
@@ -78,6 +93,7 @@ function Chat() {
           sender: "ai",
           text: data.answer,
           confidence: data.confidence,
+          confidence_reason: data.confidence_reason,
           case_logged: data.case_logged,
         },
       ]);
@@ -196,10 +212,23 @@ function Chat() {
                     marginBottom: "4px",
                   }}
                 >
-                  🤖 AI Assistant
+                  🤖 OM Assistant
                   {msg.confidence === "high" && (
                     <span style={{ color: "#52c41a", marginLeft: "8px" }}>
-                      ● High confidence
+                      ● High confidence{" "}
+                      {msg.confidence_reason && `— ${msg.confidence_reason}`}
+                    </span>
+                  )}
+                  {msg.confidence === "medium" && (
+                    <span style={{ color: "#faad14", marginLeft: "8px" }}>
+                      ● Medium confidence{" "}
+                      {msg.confidence_reason && `— ${msg.confidence_reason}`}
+                    </span>
+                  )}
+                  {msg.confidence === "low" && (
+                    <span style={{ color: "#ff4d4f", marginLeft: "8px" }}>
+                      ● Low confidence{" "}
+                      {msg.confidence_reason && `— ${msg.confidence_reason}`}
                     </span>
                   )}
                 </div>
